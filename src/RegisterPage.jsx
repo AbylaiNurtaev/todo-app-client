@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-function RegisterPage({ onSwitchToLogin, onRegisterSuccess }) {
+function RegisterPage({ onSwitchToLogin, onRegisterSuccess, theme, onToggleTheme }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -9,6 +9,14 @@ function RegisterPage({ onSwitchToLogin, onRegisterSuccess }) {
   const handleSubmit = async (event) => {
     event.preventDefault()
     setError('')
+
+    const trimmedEmail = email.trim()
+    const trimmedPassword = password.trim()
+    if (!trimmedEmail || !trimmedPassword) {
+      setError('Заполните email и пароль')
+      return
+    }
+
     setLoading(true)
 
     try {
@@ -17,7 +25,7 @@ function RegisterPage({ onSwitchToLogin, onRegisterSuccess }) {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email: trimmedEmail, password: trimmedPassword }),
       })
 
       const data = await response.json()
@@ -30,7 +38,7 @@ function RegisterPage({ onSwitchToLogin, onRegisterSuccess }) {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email: trimmedEmail, password: trimmedPassword }),
       })
 
       const loginData = await loginResponse.json()
@@ -41,33 +49,52 @@ function RegisterPage({ onSwitchToLogin, onRegisterSuccess }) {
       localStorage.setItem('token', loginData.token)
       onRegisterSuccess(loginData.token)
     } catch (submitError) {
-      setError(submitError.message || 'Ошибка регистрации')
+      if (submitError?.name === 'TypeError') {
+        setError('Сервер недоступен. Запустите backend на порту 5000.')
+      } else {
+        setError(submitError.message || 'Ошибка регистрации')
+      }
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <main className="container">
+    <main className={`container theme-${theme}`}>
       <section className="todo-card auth-card">
-        <h1>Register</h1>
+        <div className="header-row">
+          <h1>Регистрация</h1>
+          <button type="button" className="theme-btn" onClick={onToggleTheme}>
+            {theme === 'light' ? 'Темная тема' : 'Светлая тема'}
+          </button>
+        </div>
         <form className="auth-form" onSubmit={handleSubmit}>
-          <input
-            type="email"
-            placeholder="Email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            required
-          />
-          <input
-            type="password"
-            placeholder="Password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            required
-          />
+          <label className="input-with-icon">
+            <span className="field-icon" aria-hidden="true">
+              @
+            </span>
+            <input
+              type="email"
+              placeholder="Email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              required
+            />
+          </label>
+          <label className="input-with-icon">
+            <span className="field-icon" aria-hidden="true">
+              *
+            </span>
+            <input
+              type="password"
+              placeholder="Пароль"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              required
+            />
+          </label>
           <button type="submit" disabled={loading}>
-            {loading ? 'Loading...' : 'Register'}
+            {loading ? 'Создаем аккаунт...' : 'Зарегистрироваться'}
           </button>
         </form>
         {error && <p className="error-text">{error}</p>}

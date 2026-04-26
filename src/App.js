@@ -11,6 +11,20 @@ function App() {
   const [error, setError] = useState('')
   const [token, setToken] = useState(() => localStorage.getItem('token') || '')
   const [authMode, setAuthMode] = useState('login')
+  const [recentlyAddedTaskId, setRecentlyAddedTaskId] = useState('')
+  const [theme, setTheme] = useState(() => localStorage.getItem('theme') || 'light')
+
+  useEffect(() => {
+    localStorage.setItem('theme', theme)
+    document.body.setAttribute('data-theme', theme)
+  }, [theme])
+
+  const getFriendlyApiError = (fallbackMessage) => (err) => {
+    if (err?.name === 'TypeError') {
+      return 'Сервер недоступен. Проверьте подключение к API.'
+    }
+    return err?.message || fallbackMessage
+  }
 
   const fetchTasks = useCallback(async () => {
     if (!token) {
@@ -69,7 +83,7 @@ function App() {
       await res.json()
       await fetchTasks()
     } catch (err) {
-      setError(err.message || 'Ошибка удаления задачи')
+      setError(getFriendlyApiError('Ошибка удаления задачи')(err))
     }
   }
 
@@ -95,12 +109,15 @@ function App() {
         throw new Error('Не удалось добавить задачу')
       }
 
-      await response.json()
+      const createdTask = await response.json()
       await fetchTasks()
       setInput('')
+      if (createdTask?._id || createdTask?.id) {
+        setRecentlyAddedTaskId(createdTask._id ?? createdTask.id)
+      }
     } catch (addError) {
       console.log('POST /api/tasks error:', addError)
-      setError(addError.message || 'Ошибка при добавлении задачи')
+      setError(getFriendlyApiError('Ошибка при добавлении задачи')(addError))
     }
   }
 
@@ -128,7 +145,7 @@ function App() {
       await fetchTasks()
     } catch (toggleError) {
       console.log('PUT /api/tasks/:id error:', toggleError)
-      setError(toggleError.message || 'Ошибка при обновлении задачи')
+      setError(getFriendlyApiError('Ошибка при обновлении задачи')(toggleError))
     }
   }
 
@@ -145,17 +162,25 @@ function App() {
     setAuthMode('login')
   }
 
+  const handleToggleTheme = () => {
+    setTheme((prevTheme) => (prevTheme === 'light' ? 'dark' : 'light'))
+  }
+
   if (!token) {
     if (authMode === 'register') {
       return createElement(RegisterPage, {
         onSwitchToLogin: () => setAuthMode('login'),
         onRegisterSuccess: handleAuthSuccess,
+        theme,
+        onToggleTheme: handleToggleTheme,
       })
     }
 
     return createElement(LoginPage, {
       onSwitchToRegister: () => setAuthMode('register'),
       onLoginSuccess: handleAuthSuccess,
+      theme,
+      onToggleTheme: handleToggleTheme,
     })
   }
 
@@ -169,6 +194,10 @@ function App() {
     onToggleTask: handleToggleTask,
     onDeleteTask: handleDeleteTask,
     onLogout: handleLogout,
+    recentlyAddedTaskId,
+    onTaskAnimationEnd: () => setRecentlyAddedTaskId(''),
+    theme,
+    onToggleTheme: handleToggleTheme,
   })
 }
 
